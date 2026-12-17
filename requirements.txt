@@ -1,4 +1,3 @@
-@'
 fastapi
 uvicorn[standard]
 requests
@@ -11,4 +10,3 @@ plotly
 pytest
 httpx
 tzdata
-'@ | Set-Content requirements.txt
