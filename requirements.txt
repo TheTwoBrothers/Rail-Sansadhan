@@ -1,1 +1,14 @@
-pandas
+@'
+fastapi
+uvicorn[standard]
+requests
+sqlalchemy>=2.0,<3.0
+pydantic-settings
+python-dotenv
+apscheduler>=3.10,<4.0
+streamlit
+plotly
+pytest
+httpx
+tzdata
+'@ | Set-Content requirements.txt
