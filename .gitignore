@@ -1,54 +1,35 @@
-# Python cache
-__pycache__/
-*.py[cod]
-*$py.class
+# AWS integration - pending friend's AWS access
+backend/app/core/dynamodb.py
+backend/app/repositories/
 
-# Virtual environments
-venv/
-.venv/
-env/
-myenv/
-ENV/
+# Unimplemented API routes
+backend/app/api/routes/trains.py
+backend/app/api/routes/alerts.py
 
-# Environment variables and secrets
+# Unimplemented schemas
+backend/app/schemas/train.py
+backend/app/schemas/alert.py
+
+# Unimplemented services
+backend/app/services/journey_service.py
+backend/app/services/train_data_service.py
+backend/app/services/polling_service.py
+backend/app/services/alert_service.py
+
+# Background monitoring
+backend/app/jobs/monitoring_scheduler.py
+
+# Tests pending
+backend/tests/test_risk_engine.py
+backend/tests/test_train_data.py
+
+# Frontend pending
+frontend/app.py
+frontend/components/
+
+# Environment and Python files
 .env
-.env.*
-!.env.example
-
-# Testing
+.venv/
+__pycache__/
+*.pyc
 .pytest_cache/
-.coverage
-htmlcov/
-
-# Build files
-build/
-dist/
-*.egg-info/
-
-# IDE
-.vscode/
-.idea/
-
-# Jupyter Notebook
-.ipynb_checkpoints/
-
-# Logs
-*.log
-logs/
-
-# Databases
-*.db
-*.sqlite3
-
-# OS files
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Temporary files
-*.tmp
-*.bak
-*.swp
-
-# Streamlit secrets
-.streamlit/secrets.toml
