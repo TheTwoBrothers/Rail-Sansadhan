@@ -7,6 +7,12 @@ def get_station(data, station_code):
     for station in data.get("stations", []):
 
         if station.get("station_code", "").upper() == station_code.upper():
+
+            if station.get("is_stopping") is False:
+                raise ValueError(
+                    f"{station_code} is not a stopping station."
+                )
+
             return station
 
     raise ValueError(
@@ -16,45 +22,50 @@ def get_station(data, station_code):
 
 def check_connection(request):
 
-    first_date = request.journey_date
-
-    second_date = request.second_train_date or first_date
-
+    # Fetch first train
     first_train = get_live_train_status(
         request.first_train_number,
-        first_date
+        request.first_train_date
     )
 
+    # Fetch second train
     second_train = get_live_train_status(
         request.second_train_number,
-        second_date
+        request.second_train_date
     )
 
-    if first_train.get("cancellation", {}).get("status") == "CANCELLED":
-        raise ValueError("First train is cancelled.")
+    # Check cancellation
+    for train in [first_train, second_train]:
 
-    if second_train.get("cancellation", {}).get("status") == "CANCELLED":
-        raise ValueError("Second train is cancelled.")
+        cancellation = train.get("cancellation") or {}
 
+        if cancellation.get("fully_cancelled"):
+            raise ValueError(
+                f"Train {train.get('train_number')} is cancelled."
+            )
+
+    # Get interchange station details
     first_station = get_station(
         first_train,
-        request.interchange_station
+        request.interchange_station_code
     )
 
     second_station = get_station(
         second_train,
-        request.interchange_station
+        request.interchange_station_code
     )
 
+    # Extract timings
     arrival = first_station.get("eta")
     departure = second_station.get("etd")
 
     if not arrival:
-        raise ValueError("Expected arrival time is unavailable.")
+        raise ValueError("First train arrival time unavailable.")
 
     if not departure:
-        raise ValueError("Expected departure time is unavailable.")
+        raise ValueError("Second train departure time unavailable.")
 
+    # Calculate connection risk
     result = calculate_margin(
         arrival,
         departure,
@@ -66,17 +77,31 @@ def check_connection(request):
         "first_train": {
             "number": request.first_train_number,
             "name": first_train.get("train_name"),
-            "expected_arrival": arrival,
+            "arrival": arrival,
+            "delay_minutes": first_station.get(
+                "delay_arrival_minutes"
+            ),
             "timing_basis": first_station.get("timing_basis")
         },
+
         "second_train": {
             "number": request.second_train_number,
             "name": second_train.get("train_name"),
-            "expected_departure": departure,
+            "departure": departure,
+            "delay_minutes": second_station.get(
+                "delay_departure_minutes"
+            ),
             "timing_basis": second_station.get("timing_basis")
         },
-        "interchange_station": request.interchange_station,
+
+        "interchange_station": request.interchange_station_code,
+
         "connection_analysis": result,
-        "first_train_freshness": first_train.get("freshness"),
-        "second_train_freshness": second_train.get("freshness")
+
+        "warnings": [],
+
+        "freshness": {
+            "first_train": first_train.get("freshness"),
+            "second_train": second_train.get("freshness")
+        }
     }

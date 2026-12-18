@@ -3,13 +3,14 @@ from pydantic import BaseModel, Field
 
 
 class ConnectionCheckRequest(BaseModel):
-    first_train_number: str = Field(min_length=4, max_length=6)
-    second_train_number: str = Field(min_length=4, max_length=6)
 
-    journey_date: date
-    second_train_date: date | None = None
+    first_train_number: str
+    second_train_number: str
 
-    interchange_station: str = Field(min_length=2, max_length=10)
+    first_train_date: date
+    second_train_date: date
 
-    transfer_minutes: int = Field(default=5, ge=0, le=180)
-    boarding_buffer_minutes: int = Field(default=5, ge=0, le=60)
+    interchange_station_code: str
+
+    transfer_minutes: int = Field(default=5, ge=0)
+    boarding_buffer_minutes: int = Field(default=5, ge=0)
