@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException
 
-from backend.app.schemas.journey import ConnectionCheckRequest
-from backend.app.services.connection_service import check_connection
-from backend.app.integrations.railcore_client import RailCoreAPIError
+from intelligence.backend.app.schemas.journey import ConnectionCheckRequest
+from intelligence.backend.app.services.connection_service import check_connection
+from intelligence.backend.app.integrations.railcore_client import RailCoreAPIError
 
 
 router = APIRouter(prefix="/journeys", tags=["Journeys"])

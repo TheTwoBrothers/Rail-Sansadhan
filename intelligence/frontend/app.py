@@ -2,10 +2,10 @@
 import requests
 import streamlit as st
 
-from frontend.components.journey_form import render_journey_form
-from frontend.components.train_status import render_train_status
-from frontend.components.risk_dashboard import render_risk_dashboard
-from frontend.components.alerts import render_alerts
+from intelligence.frontend.components.journey_form import render_journey_form
+from intelligence.frontend.components.train_status import render_train_status
+from intelligence.frontend.components.risk_dashboard import render_risk_dashboard
+from intelligence.frontend.components.alerts import render_alerts
 
 
 st.set_page_config(

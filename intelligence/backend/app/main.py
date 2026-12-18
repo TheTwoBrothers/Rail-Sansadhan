@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from backend.app.api.routes.journeys import router as journey_router
+from intelligence.backend.app.api.routes.journeys import router as journey_router
 
 
 app = FastAPI(

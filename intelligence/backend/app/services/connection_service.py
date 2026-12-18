@@ -1,5 +1,5 @@
-from backend.app.integrations.railcore_client import get_live_train_status
-from backend.app.services.risk_engine import calculate_margin
+from intelligence.backend.app.integrations.railcore_client import get_live_train_status
+from intelligence.backend.app.services.risk_engine import calculate_margin
 
 
 def get_station(data, station_code):

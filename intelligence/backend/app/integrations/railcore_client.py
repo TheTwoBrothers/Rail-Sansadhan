@@ -1,6 +1,6 @@
 import requests
 
-from backend.app.core.config import settings
+from intelligence.backend.app.core.config import settings
 
 
 class RailCoreAPIError(Exception):
