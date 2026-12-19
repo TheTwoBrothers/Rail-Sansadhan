@@ -1,8 +1,11 @@
 package bdj.hkb.sansadhan.railway.model;
 
+import jakarta.persistence.Embeddable;
+
 import java.time.LocalDate;
 import java.util.Objects;
 
+@Embeddable
 public record TrainRunId(
         String trainNumber,
         LocalDate originDate
