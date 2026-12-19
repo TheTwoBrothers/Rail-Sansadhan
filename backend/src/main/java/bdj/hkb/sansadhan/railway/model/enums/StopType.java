@@ -1,4 +1,4 @@
-package bdj.hkb.sansadhan.railway.model;
+package bdj.hkb.sansadhan.railway.model.enums;
 
 public enum StopType {
     HALT,
