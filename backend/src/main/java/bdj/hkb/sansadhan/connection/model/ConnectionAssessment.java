@@ -2,6 +2,9 @@ package bdj.hkb.sansadhan.connection.model;
 
 import bdj.hkb.sansadhan.connection.model.enums.ConnectionRiskLevel;
 import bdj.hkb.sansadhan.railway.model.enums.DataConfidence;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import lombok.Builder;
 
 import java.time.Duration;
@@ -10,17 +13,24 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-@Builder
+@Builder(toBuilder = true)
+@Embeddable
 public record ConnectionAssessment(
         UUID monitoringGroupId,
         Instant expectedArrival,
         Instant expectedDeparture,
         Duration requiredTransferTime,
+
+        @Enumerated(EnumType.STRING)
         ConnectionRiskLevel riskLevel,
+
         Double missProbability,
-        Instant assessedAt,
         Integer predictedSlackMinutes,
-        DataConfidence predictionConfidence
+
+        @Enumerated(EnumType.STRING)
+        DataConfidence predictionConfidence,
+
+        Instant assessedAt
 ){
     public ConnectionAssessment {
         Objects.requireNonNull(monitoringGroupId);

@@ -1,11 +1,13 @@
 package bdj.hkb.sansadhan.monitoring.model;
 
+import bdj.hkb.sansadhan.connection.model.ConnectionAssessment;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -106,4 +108,22 @@ public class ConnectionMonitoringGroup {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Embedded
+    private ConnectionAssessment latestAssessment;
+
+    public void recordAssessment(
+            ConnectionAssessment assessment
+    ) {
+        Objects.requireNonNull(assessment);
+
+        if (!id.equals(assessment.monitoringGroupId())) {
+            throw new IllegalArgumentException(
+                    "Assessment belongs to a different monitoring group"
+            );
+        }
+
+        this.latestAssessment = assessment;
+        this.updatedAt = assessment.assessedAt();
+    }
 }
