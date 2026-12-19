@@ -5,12 +5,3 @@ __pycache__/
 *.pyc
 
 
-app/services/*
-!app/services/.gitkeep
-
-
-app/schemas/*
-!app/schemas/.gitkeep
-!app/api
-!app/core
-
