@@ -8,6 +8,9 @@ import bdj.hkb.sansadhan.journey.model.Journey;
 import bdj.hkb.sansadhan.journey.model.JourneyLeg;
 import bdj.hkb.sansadhan.journey.repository.JourneyRepository;
 import bdj.hkb.sansadhan.journey.validator.ConnectionValidator;
+import bdj.hkb.sansadhan.monitoring.model.ConnectionKey;
+import bdj.hkb.sansadhan.monitoring.model.ConnectionMonitoringGroup;
+import bdj.hkb.sansadhan.monitoring.repository.ConnectionGroupRepository;
 import bdj.hkb.sansadhan.railway.model.TrainRunSnapshot;
 import bdj.hkb.sansadhan.railway.model.TrainStop;
 import bdj.hkb.sansadhan.railway.service.RailwayDataService;
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,7 +33,9 @@ public class JourneyService {
     private final ConnectionValidator connectionValidator;
     private final JourneyProperties properties;
     private final Clock clock;
+    private final ConnectionGroupRepository connectionGroupRepository;
 
+    @Transactional
     public JourneyResponse register(
             UUID sessionId,
             JourneyRegistrationRequest request
@@ -47,6 +53,15 @@ public class JourneyService {
                 request,
                 first,
                 second
+        );
+
+        ConnectionKey key = buildConnectionKey(journey);
+
+        ConnectionMonitoringGroup group = findOrCreateGroup(key);
+
+        journey.startMonitoring(
+                group.getId(),
+                clock.instant()
         );
 
         return JourneyResponse.from(
@@ -167,5 +182,58 @@ public class JourneyService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Passenger stop not found: " + stationCode
                 ));
+    }
+
+    private ConnectionKey buildConnectionKey(Journey journey) {
+
+        JourneyLeg firstLeg = journey.getLegs().getFirst();
+        JourneyLeg secondLeg = journey.getLegs().getLast();
+        Connection connection = journey.getConnections().getFirst();
+        Duration transferTime = connection.minimumTransferTime();
+
+        int transferMinutes = Math.toIntExact(
+                transferTime.toMinutes()
+        );
+
+        if (!transferTime.equals(Duration.ofMinutes(transferMinutes))) {
+            throw new IllegalArgumentException(
+                    "Transfer time must use whole minutes"
+            );
+        }
+
+        return new ConnectionKey(
+                firstLeg.runId(),
+                secondLeg.runId(),
+                connection.stationCode(),
+                secondLeg.destinationStationCode(),
+                transferMinutes
+        );
+    }
+
+    private ConnectionMonitoringGroup findOrCreateGroup(
+            ConnectionKey key
+    ) {
+        return connectionGroupRepository
+                .findByConnectionKey(key)
+                .orElseGet(() -> {
+
+                    connectionGroupRepository.createIfAbsent(
+                            UUID.randomUUID(),
+                            key.firstTrain().trainNumber(),
+                            key.firstTrain().originDate(),
+                            key.secondTrain().trainNumber(),
+                            key.secondTrain().originDate(),
+                            key.interchangeStationCode(),
+                            key.destinationStationCode(),
+                            key.minimumTransferMinutes(),
+                            clock.instant()
+                    );
+
+                    return connectionGroupRepository
+                            .findByConnectionKey(key)
+                            .orElseThrow(() -> new IllegalStateException(
+                                    "Unable to retrieve monitoring group"
+                            ));
+                });
     }
 }
