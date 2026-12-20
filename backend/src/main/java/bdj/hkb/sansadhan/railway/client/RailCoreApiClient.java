@@ -41,8 +41,10 @@ public class RailCoreApiClient {
     public RailCoreLiveResponse fetchLiveStatus(TrainRunId runId) {
 
         RailCoreLiveResponse response = restClient.get()
-                .uri("/v1/trains/{trainNumber}/live",
-                        runId.trainNumber())
+                .uri(uriBuilder -> uriBuilder
+                        .path("/v1/trains/{trainNumber}/live")
+                        .queryParam("date", runId.originDate())
+                        .build(runId.trainNumber()))
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .body(RailCoreLiveResponse.class);
