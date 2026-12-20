@@ -1,24 +1,29 @@
 services:
 
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: ./backend
     image: rail-sansadhan-backend:1.0.0
     ports:
       - "127.0.0.1:8080:8080"
-    env_file:
-      - ./backend/.env
     environment:
+      SPRING_PROFILES_ACTIVE: prod
+
+      SPRING_DATASOURCE_URL: ${DB_URL}
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+
       PREDICTION_BASE_URL: http://intelligence:8000
+
+      RAILCORE_API_KEY: ${RAILCORE_API_KEY}
+
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_SNS_PLATFORM_APPLICATION_ARN: ${AWS_SNS_PLATFORM_APPLICATION_ARN}
     depends_on:
       - intelligence
     restart: unless-stopped
 
   intelligence:
-    build:
-      context: ./intelligence
-      dockerfile: Dockerfile
+    build: ./intelligence
     image: rail-sansadhan-intelligence:1.0.0
     ports:
       - "127.0.0.1:8000:8000"

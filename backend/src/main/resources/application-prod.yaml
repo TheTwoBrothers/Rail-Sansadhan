@@ -1,0 +1,35 @@
+railway:
+  railcore:
+    base-url: ${RAILCORE_BASE_URL:https://ir.railcore.tech}
+    api-key: ${RAILCORE_API_KEY}
+    connection-timeout: 10s
+    request-timeout: 30s
+
+journey:
+  default-transfer-time: 10m
+
+prediction:
+  base-url: ${PREDICTION_BASE_URL:http://intelligence:8000}
+  endpoint: ${PREDICTION_ENDPOINT:/api/v1/predict}
+  connection-timeout: 5s
+  request-timeout: 15s
+
+monitoring:
+  max-observation-age: 20m
+  scheduler:
+    cron: "0 * * * * *"
+
+aws:
+  sns:
+    region: ${AWS_REGION:ap-south-1}
+    platform-application-arn: ${AWS_SNS_PLATFORM_APPLICATION_ARN}
+    topic-prefix: rail-sansadhan
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    show-sql: false
