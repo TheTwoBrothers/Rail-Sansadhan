@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -71,5 +72,18 @@ public interface ConnectionGroupRepository extends JpaRepository<ConnectionMonit
             """)
     List<ConnectionMonitoringGroup> findActiveGroups(
             @Param("status") JourneyStatus status
+    );
+
+    @Modifying
+    @Transactional
+    @Query("""
+    UPDATE ConnectionMonitoringGroup g
+    SET g.snsTopicArn = :topicArn
+    WHERE g.id = :groupId
+    AND g.snsTopicArn IS NULL
+    """)
+    int assignTopicArn(
+            @Param("groupId") UUID groupId,
+            @Param("topicArn") String topicArn
     );
 }

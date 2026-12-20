@@ -8,19 +8,21 @@ import bdj.hkb.sansadhan.monitoring.config.MonitoringProperties;
 import bdj.hkb.sansadhan.monitoring.model.ConnectionKey;
 import bdj.hkb.sansadhan.monitoring.model.ConnectionMonitoringGroup;
 import bdj.hkb.sansadhan.monitoring.repository.ConnectionGroupRepository;
+import bdj.hkb.sansadhan.notification.service.NotificationService;
 import bdj.hkb.sansadhan.railway.model.TrainRunId;
 import bdj.hkb.sansadhan.railway.model.TrainRunSnapshot;
 import bdj.hkb.sansadhan.railway.model.enums.DataConfidence;
 import bdj.hkb.sansadhan.railway.service.RailwayDataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.time.Clock;
 
 @Slf4j
 @Service
@@ -32,8 +34,17 @@ public class MonitoringService {
     private final ConnectionService connectionService;
     private final MonitoringProperties properties;
     private final Clock clock;
+    private final NotificationService notificationService;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
+
+    @Scheduled(cron = "${monitoring.scheduler.cron:-}")
+    public void scheduledMonitoring() {
+
+        log.info("Starting scheduled monitoring cycle");
+
+        monitorGroups();
+    }
 
     public Optional<List<ConnectionAssessment>> monitorGroups() {
 
@@ -69,6 +80,30 @@ public class MonitoringService {
                     connectionGroupRepository.save(group);
 
                     assessments.add(assessment);
+
+                    Instant now = clock.instant();
+                    if (notificationService.publishAlert(
+                            group,
+                            assessment,
+                            now
+                    )) {
+
+                        Instant publishedAt = clock.instant();
+
+                        Duration interval =
+                                notificationService.calculateNotificationInterval(
+                                        assessment,
+                                        publishedAt
+                                );
+
+                        group.recordNotificationPublished(
+                                assessment,
+                                publishedAt,
+                                interval
+                        );
+
+                        connectionGroupRepository.save(group);
+                    }
 
                 } catch (RuntimeException e) {
                     log.error(
