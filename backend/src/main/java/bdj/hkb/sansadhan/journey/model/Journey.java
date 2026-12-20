@@ -7,6 +7,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -53,6 +54,9 @@ public class Journey {
     @Version
     private Long version;
 
+    private static final Duration MONITORING_GRACE_PERIOD =
+            Duration.ofHours(24);
+
     public Journey(
             UUID sessionId,
             List<JourneyLeg> legs,
@@ -90,10 +94,29 @@ public class Journey {
         this.updatedAt = now;
     }
 
+
+
+    public boolean isMonitoringExpired(Instant now) {
+
+        Instant scheduledDeparture = connections.getFirst()
+                .scheduledDeparture();
+
+        Instant expirationTime = scheduledDeparture
+                .plus(MONITORING_GRACE_PERIOD);
+
+        return !now.isBefore(expirationTime);
+    }
+
     public void startMonitoring(UUID groupId, Instant now) {
         if (status != JourneyStatus.CREATED) {
             throw new IllegalStateException(
                     "Journey cannot start monitoring"
+            );
+        }
+
+        if (isMonitoringExpired(now)) {
+            throw new IllegalStateException(
+                    "Connection monitoring deadline has passed"
             );
         }
 

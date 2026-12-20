@@ -175,4 +175,15 @@ public class ConnectionMonitoringGroup {
 
         this.snsTopicArn = topicArn;
     }
+
+    public void clearSnsTopicArn(Instant now) {
+
+        Objects.requireNonNull(now);
+
+        this.snsTopicArn = null;
+        this.lastNotifiedAt = null;
+        this.nextNotificationAt = null;
+        this.lastPublishedRiskLevel = null;
+        this.updatedAt = now;
+    }
 }

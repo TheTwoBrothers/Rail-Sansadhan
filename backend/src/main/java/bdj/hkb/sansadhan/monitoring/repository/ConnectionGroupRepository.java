@@ -17,6 +17,26 @@ import java.util.UUID;
 
 public interface ConnectionGroupRepository extends JpaRepository<ConnectionMonitoringGroup, UUID> {
 
+    List<ConnectionMonitoringGroup> findBySnsTopicArnIsNotNull();
+
+    @Modifying
+    @Transactional
+    @Query("""
+    UPDATE ConnectionMonitoringGroup g
+    SET g.snsTopicArn = NULL,
+        g.lastNotifiedAt = NULL,
+        g.nextNotificationAt = NULL,
+        g.lastPublishedRiskLevel = NULL,
+        g.updatedAt = :now
+    WHERE g.id = :groupId
+    AND g.snsTopicArn = :topicArn
+    """)
+    int clearTopicArn(
+            @Param("groupId") UUID groupId,
+            @Param("topicArn") String topicArn,
+            @Param("now") Instant now
+    );
+
     Optional<ConnectionMonitoringGroup> findByConnectionKey(
             ConnectionKey key
     );

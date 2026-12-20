@@ -2,6 +2,7 @@ package bdj.hkb.sansadhan.journey.repository;
 
 import bdj.hkb.sansadhan.journey.model.Journey;
 import bdj.hkb.sansadhan.journey.model.enums.JourneyStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -22,4 +23,9 @@ public interface JourneyRepository extends JpaRepository<Journey, UUID> {
             UUID monitoringGroupId,
             JourneyStatus status
     );
+
+    @EntityGraph(attributePaths = "connections")
+    List<Journey> findByMonitoringGroupId(UUID monitoringGroupId);
+
+
 }

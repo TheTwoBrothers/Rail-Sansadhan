@@ -3,6 +3,7 @@ package bdj.hkb.sansadhan.notification.service;
 import bdj.hkb.sansadhan.connection.model.ConnectionAssessment;
 import bdj.hkb.sansadhan.connection.model.enums.ConnectionRiskLevel;
 import bdj.hkb.sansadhan.journey.model.Journey;
+import bdj.hkb.sansadhan.journey.model.enums.JourneyStatus;
 import bdj.hkb.sansadhan.journey.repository.JourneyRepository;
 import bdj.hkb.sansadhan.monitoring.model.ConnectionMonitoringGroup;
 import bdj.hkb.sansadhan.monitoring.repository.ConnectionGroupRepository;
@@ -22,8 +23,11 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -243,6 +247,12 @@ public class NotificationService {
                         "Journey not found"
                 ));
 
+        if (journey.isMonitoringExpired(clock.instant())) {
+            throw new IllegalStateException(
+                    "Connection monitoring deadline has passed"
+            );
+        }
+
         if (!journey.isActive()
                 || journey.getMonitoringGroupId() == null) {
 
@@ -402,7 +412,8 @@ public class NotificationService {
     public boolean publishAlert(
             ConnectionMonitoringGroup group,
             ConnectionAssessment assessment,
-            Instant now
+            Instant now,
+            boolean finalAlert
     ) {
         String topicArn = group.getSnsTopicArn();
 
@@ -464,5 +475,111 @@ public class NotificationService {
         );
 
         return true;
+    }
+
+    public void cleanupInactiveSubscriptions() {
+
+        Map<UUID, Set<UUID>> activeSessionsByGroup =
+                journeyRepository.findByStatus(JourneyStatus.MONITORING)
+                        .stream()
+                        .filter(journey ->
+                                journey.getMonitoringGroupId() != null)
+                        .collect(Collectors.groupingBy(
+                                Journey::getMonitoringGroupId,
+                                Collectors.mapping(
+                                        Journey::getSessionId,
+                                        Collectors.toSet()
+                                )
+                        ));
+
+        for (NotificationSubscription subscription
+                : subscriptionRepository.findAll()) {
+
+            Set<UUID> activeSessions =
+                    activeSessionsByGroup.getOrDefault(
+                            subscription.getMonitoringGroupId(),
+                            Set.of()
+                    );
+
+            if (!activeSessions.contains(
+                    subscription.getSessionId()
+            )) {
+                removeSubscription(subscription);
+            }
+        }
+    }
+
+    private void removeSubscription(
+            NotificationSubscription subscription
+    ) {
+
+        String subscriptionArn =
+                subscription.getSnsSubscriptionArn();
+
+        if (subscriptionArn != null) {
+
+            snsClient.unsubscribe(request ->
+                    request.subscriptionArn(subscriptionArn)
+            );
+        }
+
+        subscriptionRepository.delete(subscription);
+
+        log.info(
+                "Removed inactive subscription: {}",
+                subscription.getId()
+        );
+    }
+
+    public synchronized void cleanupExpiredTopics(Instant now) {
+
+        List<ConnectionMonitoringGroup> groups =
+                connectionGroupRepository
+                        .findBySnsTopicArnIsNotNull();
+
+        for (ConnectionMonitoringGroup group : groups) {
+
+            List<Journey> journeys =
+                    journeyRepository.findByMonitoringGroupId(
+                            group.getId()
+                    );
+
+            if (journeys.isEmpty()) {
+                continue;
+            }
+
+            boolean canDelete = journeys.stream()
+                    .allMatch(journey ->
+                            !journey.isActive()
+                                    && journey.isMonitoringExpired(now)
+                    );
+
+            if (!canDelete) {
+                continue;
+            }
+
+            if (!subscriptionRepository
+                    .findByMonitoringGroupId(group.getId())
+                    .isEmpty()) {
+                continue;
+            }
+
+            String topicArn = group.getSnsTopicArn();
+
+            snsClient.deleteTopic(request ->
+                    request.topicArn(topicArn)
+            );
+
+            connectionGroupRepository.clearTopicArn(
+                    group.getId(),
+                    topicArn,
+                    now
+            );
+
+            log.info(
+                    "Deleted expired SNS topic for group {}",
+                    group.getId()
+            );
+        }
     }
 }
