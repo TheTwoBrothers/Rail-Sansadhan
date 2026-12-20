@@ -155,8 +155,16 @@ export default function JourneyDetail() {
         </div>
       </section>
 
-      <AlertsPanel key={journey.id} journey={journey} onSubscribed={load} />
-      <AlternativesPanel key={journey.id} journey={journey} />
+      <AlertsPanel
+      key={`alerts-${journey.id}`}
+      journey={journey}
+      onSubscribed={load}
+      />
+
+      <AlternativesPanel
+          key={`alternatives-${journey.id}`}
+          journey={journey}
+      />
 
       <div className="two legs">
         <LegPanel title="First train" leg={leg1} state={l1} />
