@@ -20,6 +20,7 @@ public class PredictionClient {
             PredictionProperties properties
     ) {
         HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(properties.connectionTimeout())
                 .build();
 
