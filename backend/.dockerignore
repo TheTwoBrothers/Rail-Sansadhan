@@ -1,0 +1,10 @@
+target/
+.git/
+.idea/
+*.iml
+*.log
+.env
+.env.*
+**/application-dev.yml
+**/service-account*.json
+**/credentials.json
