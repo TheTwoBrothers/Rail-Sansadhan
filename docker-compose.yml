@@ -1,0 +1,25 @@
+services:
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: rail-sansadhan-backend:1.0.0
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - ./backend/.env
+    environment:
+      PREDICTION_BASE_URL: http://intelligence:8000
+    depends_on:
+      - intelligence
+    restart: unless-stopped
+
+  intelligence:
+    build:
+      context: ./intelligence
+      dockerfile: Dockerfile
+    image: rail-sansadhan-intelligence:1.0.0
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
