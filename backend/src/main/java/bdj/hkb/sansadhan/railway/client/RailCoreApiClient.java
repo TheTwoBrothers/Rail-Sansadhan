@@ -2,6 +2,7 @@ package bdj.hkb.sansadhan.railway.client;
 
 import bdj.hkb.sansadhan.railway.config.RailCoreProperties;
 import bdj.hkb.sansadhan.railway.dto.railcore.RailCoreLiveResponse;
+import bdj.hkb.sansadhan.railway.dto.railcore.RailCoreRouteResponse;
 import bdj.hkb.sansadhan.railway.dto.railcore.RailCoreTrainDTO;
 import bdj.hkb.sansadhan.railway.model.TrainRunId;
 import org.springframework.http.MediaType;
@@ -57,6 +58,25 @@ public class RailCoreApiClient {
         validateTrainRun(runId, response.data());
 
         return response;
+    }
+
+    public RailCoreRouteResponse fetchTrainOptions(
+            String fromStationCode,
+            String toStationCode,
+            LocalDate journeyDate
+    ) {
+        return restClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/v1/routes/trains")
+                        .queryParam("from", fromStationCode)
+                        .queryParam("to", toStationCode)
+                        .queryParam("date", journeyDate)
+                        .queryParam("quota", "GN")
+                        .queryParam("match", "city")
+                        .queryParam("trains", "all")
+                        .build())
+                .retrieve()
+                .body(RailCoreRouteResponse.class);
     }
 
     private void validateTrainRun(

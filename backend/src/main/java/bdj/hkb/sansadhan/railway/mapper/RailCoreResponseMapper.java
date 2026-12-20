@@ -1,18 +1,14 @@
 package bdj.hkb.sansadhan.railway.mapper;
 
 import bdj.hkb.sansadhan.railway.dto.railcore.*;
-import bdj.hkb.sansadhan.railway.model.DataFreshness;
-import bdj.hkb.sansadhan.railway.model.TrainRunId;
-import bdj.hkb.sansadhan.railway.model.TrainRunSnapshot;
-import bdj.hkb.sansadhan.railway.model.TrainStop;
+import bdj.hkb.sansadhan.railway.model.*;
 import bdj.hkb.sansadhan.railway.model.enums.DataConfidence;
 import bdj.hkb.sansadhan.railway.model.enums.StopType;
 import bdj.hkb.sansadhan.railway.model.enums.TimingBasis;
 import bdj.hkb.sansadhan.railway.model.enums.TrainRunningStatus;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.time.OffsetDateTime;
+import java.time.*;
 import java.util.List;
 import java.util.Locale;
 
@@ -90,6 +86,72 @@ public class RailCoreResponseMapper {
                 .stopType(mapStopType(dto.stopType()))
                 .timingBasis(mapTimingBasis(dto.timingBasis()))
                 .build();
+    }
+
+    public List<TrainRouteOption> toRouteOptions(
+            RailCoreRouteResponse response
+    ) {
+        if (response == null
+                || !response.success()
+                || response.data() == null) {
+
+            throw new IllegalStateException(
+                    "Invalid RailCore route response"
+            );
+        }
+
+        if (response.data().trains() == null) {
+            return List.of();
+        }
+
+        LocalDate date = response.data().journeyDate();
+        ZoneId zone = ZoneId.of("Asia/Kolkata");
+
+        return response.data().trains().stream()
+                .map(train -> {
+
+                    Instant departure = date
+                            .atTime(train.departureTime())
+                            .atZone(zone)
+                            .toInstant();
+
+                    Instant arrival = departure.plus(
+                            Duration.ofMinutes(
+                                    train.durationMinutes()
+                            )
+                    );
+
+                    List<TrainRouteOption.ClassAvailability>
+                            availability =
+                            train.availabilitySummary() == null
+                                    ? List.of()
+                                    : train.availabilitySummary()
+                                    .stream()
+                                    .map(item ->
+                                            new TrainRouteOption
+                                                    .ClassAvailability(
+                                                    item.classCode(),
+                                                    item.status(),
+                                                    item.fare()
+                                            ))
+                                    .toList();
+
+                    return TrainRouteOption.builder()
+                            .trainNumber(train.trainNumber())
+                            .trainName(train.trainName())
+                            .trainType(train.trainType())
+                            .fromStationCode(train.fromStationCode())
+                            .toStationCode(train.toStationCode())
+                            .scheduledDeparture(departure)
+                            .scheduledArrival(arrival)
+                            .durationMinutes(train.durationMinutes())
+                            .classes(train.classes() == null
+                                    ? List.of()
+                                    : List.copyOf(train.classes()))
+                            .availability(availability)
+                            .build();
+                })
+                .toList();
     }
 
     private DataFreshness toFreshness(
