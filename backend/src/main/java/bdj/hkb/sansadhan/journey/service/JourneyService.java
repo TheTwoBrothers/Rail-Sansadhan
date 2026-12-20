@@ -6,6 +6,7 @@ import bdj.hkb.sansadhan.journey.dto.JourneyResponse;
 import bdj.hkb.sansadhan.journey.model.Connection;
 import bdj.hkb.sansadhan.journey.model.Journey;
 import bdj.hkb.sansadhan.journey.model.JourneyLeg;
+import bdj.hkb.sansadhan.journey.model.enums.JourneyStatus;
 import bdj.hkb.sansadhan.journey.repository.JourneyRepository;
 import bdj.hkb.sansadhan.journey.validator.ConnectionValidator;
 import bdj.hkb.sansadhan.monitoring.model.ConnectionKey;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -235,5 +237,36 @@ public class JourneyService {
                                     "Unable to retrieve monitoring group"
                             ));
                 });
+    }
+
+    @Transactional
+    public void expireOverdueJourneys(Instant now) {
+
+        List<Journey> journeys = journeyRepository
+                .findByStatus(JourneyStatus.MONITORING);
+
+        for (Journey journey : journeys) {
+
+            if (journey.isMonitoringExpired(now)) {
+                journey.expire(now);
+            }
+        }
+    }
+
+    @Transactional
+    public void completeMonitoringGroup(
+            UUID groupId,
+            Instant now
+    ) {
+
+        List<Journey> journeys = journeyRepository
+                .findByMonitoringGroupIdAndStatus(
+                        groupId,
+                        JourneyStatus.MONITORING
+                );
+
+        for (Journey journey : journeys) {
+            journey.complete(now);
+        }
     }
 }

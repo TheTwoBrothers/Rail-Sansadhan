@@ -4,23 +4,27 @@ import bdj.hkb.sansadhan.connection.model.ConnectionAssessment;
 import bdj.hkb.sansadhan.connection.model.enums.ConnectionRiskLevel;
 import bdj.hkb.sansadhan.connection.service.ConnectionService;
 import bdj.hkb.sansadhan.journey.model.enums.JourneyStatus;
+import bdj.hkb.sansadhan.journey.service.JourneyService;
 import bdj.hkb.sansadhan.monitoring.config.MonitoringProperties;
 import bdj.hkb.sansadhan.monitoring.model.ConnectionKey;
 import bdj.hkb.sansadhan.monitoring.model.ConnectionMonitoringGroup;
 import bdj.hkb.sansadhan.monitoring.repository.ConnectionGroupRepository;
+import bdj.hkb.sansadhan.notification.service.NotificationService;
 import bdj.hkb.sansadhan.railway.model.TrainRunId;
 import bdj.hkb.sansadhan.railway.model.TrainRunSnapshot;
+import bdj.hkb.sansadhan.railway.model.TrainStop;
 import bdj.hkb.sansadhan.railway.model.enums.DataConfidence;
 import bdj.hkb.sansadhan.railway.service.RailwayDataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.time.Clock;
 
 @Slf4j
 @Service
@@ -32,8 +36,18 @@ public class MonitoringService {
     private final ConnectionService connectionService;
     private final MonitoringProperties properties;
     private final Clock clock;
+    private final NotificationService notificationService;
+    private final JourneyService journeyService;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
+
+    @Scheduled(cron = "${monitoring.scheduler.cron:-}")
+    public void scheduledMonitoring() {
+
+        log.info("Starting scheduled monitoring cycle");
+
+        monitorGroups();
+    }
 
     public Optional<List<ConnectionAssessment>> monitorGroups() {
 
@@ -42,6 +56,17 @@ public class MonitoringService {
         }
 
         try {
+
+            Instant now = clock.instant();
+
+            journeyService.expireOverdueJourneys(now);
+
+            notificationService.cleanupInactiveSubscriptions();
+
+            notificationService.cleanupExpiredTopics(now);
+
+            notificationService.cleanupInactiveSubscriptions();
+
             List<ConnectionMonitoringGroup> groups =
                     connectionGroupRepository.findActiveGroups(
                             JourneyStatus.MONITORING
@@ -59,8 +84,10 @@ public class MonitoringService {
             List<ConnectionAssessment> assessments =
                     new ArrayList<>();
 
+
             for (ConnectionMonitoringGroup group : groups) {
                 try {
+
                     ConnectionAssessment assessment =
                             monitorGroup(group, snapshots);
 
@@ -69,6 +96,30 @@ public class MonitoringService {
                     connectionGroupRepository.save(group);
 
                     assessments.add(assessment);
+
+                    if (notificationService.publishAlert(
+                            group,
+                            assessment,
+                            now,
+                            false
+                    )) {
+
+                        Instant publishedAt = clock.instant();
+
+                        Duration interval =
+                                notificationService.calculateNotificationInterval(
+                                        assessment,
+                                        publishedAt
+                                );
+
+                        group.recordNotificationPublished(
+                                assessment,
+                                publishedAt,
+                                interval
+                        );
+
+                        connectionGroupRepository.save(group);
+                    }
 
                 } catch (RuntimeException e) {
                     log.error(
@@ -203,4 +254,26 @@ public class MonitoringService {
                 .assessedAt(clock.instant())
                 .build();
     }
+
+    private Optional<Instant> getConfirmedDeparture(
+            ConnectionMonitoringGroup group,
+            Map<TrainRunId, TrainRunSnapshot> snapshots,
+            Instant now
+    ) {
+
+        ConnectionKey key = group.getConnectionKey();
+
+        TrainRunSnapshot second = snapshots.get(key.secondTrain());
+
+        if (second == null || second.isCancelled()) {
+            return Optional.empty();
+        }
+
+        return second.getStop(key.interchangeStationCode())
+                .filter(stop -> !stop.diverted())
+                .filter(TrainStop::hasDeparted)
+                .map(TrainStop::actualDeparture)
+                .filter(departure -> !departure.isAfter(now));
+    }
+
 }

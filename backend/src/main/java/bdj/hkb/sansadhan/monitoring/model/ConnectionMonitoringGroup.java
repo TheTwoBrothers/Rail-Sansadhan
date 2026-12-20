@@ -1,11 +1,13 @@
 package bdj.hkb.sansadhan.monitoring.model;
 
 import bdj.hkb.sansadhan.connection.model.ConnectionAssessment;
+import bdj.hkb.sansadhan.connection.model.enums.ConnectionRiskLevel;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -112,6 +114,9 @@ public class ConnectionMonitoringGroup {
     @Embedded
     private ConnectionAssessment latestAssessment;
 
+    @Enumerated(EnumType.STRING)
+    private ConnectionRiskLevel lastPublishedRiskLevel;
+
     public void recordAssessment(
             ConnectionAssessment assessment
     ) {
@@ -125,5 +130,60 @@ public class ConnectionMonitoringGroup {
 
         this.latestAssessment = assessment;
         this.updatedAt = assessment.assessedAt();
+    }
+
+    public void recordNotificationPublished(
+            ConnectionAssessment assessment,
+            Instant publishedAt,
+            Duration interval
+    ) {
+        Objects.requireNonNull(assessment);
+        Objects.requireNonNull(publishedAt);
+        Objects.requireNonNull(interval);
+
+        if (!id.equals(assessment.monitoringGroupId())) {
+            throw new IllegalArgumentException(
+                    "Assessment belongs to a different monitoring group"
+            );
+        }
+
+        if (interval.isNegative() || interval.isZero()) {
+            throw new IllegalArgumentException(
+                    "Notification interval must be positive"
+            );
+        }
+
+        this.lastPublishedRiskLevel = assessment.riskLevel();
+        this.lastNotifiedAt = publishedAt;
+        this.nextNotificationAt = publishedAt.plus(interval);
+        this.updatedAt = publishedAt;
+    }
+
+    public void assignSnsTopicArn(String topicArn) {
+
+        if (topicArn == null || topicArn.isBlank()) {
+            throw new IllegalArgumentException(
+                    "SNS topic ARN cannot be empty"
+            );
+        }
+
+        if (snsTopicArn != null && !snsTopicArn.equals(topicArn)) {
+            throw new IllegalStateException(
+                    "Monitoring group already has an SNS topic"
+            );
+        }
+
+        this.snsTopicArn = topicArn;
+    }
+
+    public void clearSnsTopicArn(Instant now) {
+
+        Objects.requireNonNull(now);
+
+        this.snsTopicArn = null;
+        this.lastNotifiedAt = null;
+        this.nextNotificationAt = null;
+        this.lastPublishedRiskLevel = null;
+        this.updatedAt = now;
     }
 }
